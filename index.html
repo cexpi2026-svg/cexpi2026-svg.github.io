@@ -819,7 +819,7 @@
           <label>Phone Number *</label>
           <input type="tel" id="phoneNumber" required maxlength="30">
 
-          <label>Images * (at least 1, up to 6 - max 5MB each, auto-compressed)</label>
+          <label>Images * (at least 1, up to 6 - max 10MB each, auto-compressed)</label>
           <input type="file" id="images" multiple accept="image/png,image/jpeg,image/gif,image/webp">
           <div class="images-preview" id="preview"></div>
           <div class="upload-progress-wrap hidden" id="uploadProgressWrap">
@@ -1415,10 +1415,10 @@ checkCredits();
         e.target.value = '';
         return;
       }
-           const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB لكل صورة (تُصغَّر تلقائياً قبل الرفع)
+               const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10MB لكل صورة (تُصغَّر تلقائياً قبل الرفع)
       for (let file of files) {
         if (file.size > MAX_IMAGE_BYTES) {
-                   customAlert(`Image "${file.name}" is too large. Max size is 5MB per image.`, true);
+      customAlert(`Image "${file.name}" is too large. Max size is 10MB per image.`, true);
           e.target.value = '';
           preview.innerHTML = '';
           return;
