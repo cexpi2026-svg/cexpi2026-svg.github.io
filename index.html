@@ -602,17 +602,17 @@
             <option value="motorcycle">Motorcycle</option>
           </select>
 
-          <label>Make (Brand)</label>
-          <input type="text" id="make" maxlength="60">
+                    <label>Make (Brand) *</label>
+          <input type="text" id="make" maxlength="60" required>
 
-          <label>Model</label>
-          <input type="text" id="model" maxlength="60">
+          <label>Model *</label>
+          <input type="text" id="model" maxlength="60" required>
 
-          <label>Year</label>
-          <input type="number" id="year" min="1900" max="2026">
+          <label>Year *</label>
+          <input type="number" id="year" min="1900" max="2026" required>
 
-          <label>Mileage (km)</label>
-          <input type="number" id="mileage" min="0">
+          <label>Mileage (km) *</label>
+          <input type="number" id="mileage" min="0" required>
 
           <label>Country *</label>
           <select id="country" required>
@@ -1571,8 +1571,23 @@ checkCredits();
         const phoneNumber = document.getElementById('phoneNumber').value.trim();
         const imageFiles = imagesInput.files;
 
-        if (!title || !description || isNaN(priceInPi) || !category || !country || !region || !phoneNumber) {
+                if (!title || !description || isNaN(priceInPi) || !category || !country || !region || !phoneNumber) {
           showMessage('listingMsg', 'Please fill all required fields (*)', true);
+          return;
+        }
+
+        if (!make || !model) {
+          showMessage('listingMsg', 'Please enter the Make (Brand) and Model.', true);
+          return;
+        }
+
+        if (year === null || isNaN(year) || year < 1900 || year > 2100) {
+          showMessage('listingMsg', 'Please enter a valid Year.', true);
+          return;
+        }
+
+        if (mileage === null || isNaN(mileage) || mileage < 0) {
+          showMessage('listingMsg', 'Please enter the Mileage (0 or more).', true);
           return;
         }
 
