@@ -512,7 +512,35 @@
     .gallery-thumbs img.active{
       opacity:1; border-color:var(--violet);
     }
-
+    /* ===== Back to top button ===== */
+    #backToTopBtn{
+      position:fixed;
+      right:18px;
+      bottom:22px;
+      width:48px;
+      height:48px;
+      padding:0;
+      margin:0;
+      border-radius:50%;
+      font-size:22px;
+      line-height:1;
+      color:#fff;
+      background:linear-gradient(135deg, var(--violet) 0%, var(--violet-2) 100%);
+      box-shadow:0 10px 26px -8px var(--violet-glow), inset 0 1px 0 rgba(255,255,255,0.3);
+      z-index:900;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      opacity:0;
+      transform:translateY(14px);
+      pointer-events:none;
+      transition:opacity .25s ease, transform .25s ease;
+    }
+    #backToTopBtn.show{
+      opacity:1;
+      transform:translateY(0);
+      pointer-events:auto;
+    }
     @media (max-width:480px){
       h1{ font-size:26px; }
       .card{ padding:20px; }
@@ -868,7 +896,7 @@
       <p>Loading listings...</p>
     </div>
   </div>
-
+  <button type="button" id="backToTopBtn" aria-label="Back to top">&#8593;</button>
   <div class="modal-overlay hidden" id="modalOverlay">
     <div class="modal-box">
       <div class="modal-icon" id="modalIcon">✅</div>
@@ -1826,6 +1854,21 @@ function populateCountryFilter() {
     }
   }
 }
+    // ================= BACK TO TOP BUTTON =================
+// يظهر الزر بعد النزول 400 بكسل، وعند الضغط يعيد الصفحة للأعلى بحركة ناعمة
+const backToTopBtn = document.getElementById('backToTopBtn');
+
+window.addEventListener('scroll', () => {
+  if (window.scrollY > 400) {
+    backToTopBtn.classList.add('show');
+  } else {
+    backToTopBtn.classList.remove('show');
+  }
+});
+
+backToTopBtn.onclick = () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 document.getElementById('logout-btn').onclick = async () => {
   // حذف بيانات الجلسة
   currentUser = null;
