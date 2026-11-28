@@ -997,10 +997,9 @@ function withTimeout(promise, ms, msg) {
   ]);
 }
 let currentUser = null;
-let allListings = [];
-const LISTINGS_PER_PAGE = 15;
 let currentPage = 1;
-let currentFiltered = [];
+let totalPagesFromServer = 1;
+let searchDebounceTimer = null;
 let currentUploadedImages = []; // روابط Cloudinary الجاهزة بعد رفع الصور المختارة حالياً
 let isUploadingImages = false;  // true أثناء رفع الصور في الخلفية بعد اختيارها مباشرة
 
@@ -1717,67 +1716,37 @@ checkCredits();
       }
     };
 
-    async function loadListings() {
-      const listDiv = document.getElementById('listings-list');
-      listDiv.innerHTML = '<p>Loading listings...</p>';
+   async function loadListings(page = 1) {
+  const listDiv = document.getElementById('listings-list');
+  listDiv.innerHTML = '<p>Loading listings...</p>';
 
-      try {
-        const res = await fetch(`${BACKEND_URL}/api/get-listings`);
-        if (!res.ok) {
-          throw new Error(`HTTP error! status: ${res.status}`);
-        }
+  const params = new URLSearchParams();
+  params.set('page', page);
 
-        const data = await res.json();
-        
-       allListings = data.listings || [];
+  const country = document.getElementById('countryFilter').value;
+  const category = document.getElementById('categoryFilter').value;
+  const search = document.getElementById('searchInput').value.trim();
+  if (country) params.set('country', country);
+  if (category) params.set('category', category);
+  if (search) params.set('search', search);
 
-// ⬅️ هذا السطر هو الحل
-populateCountryFilter();
-
-applyFilters();
-
-      } catch (err) {
-        listDiv.innerHTML = `<p style="color:#FF5D7A;">Error loading listings: ${escapeHtml(err.message)}</p>`;
-        console.error("Load listings error:", err);
-      }
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/get-listings?${params.toString()}`);
+    if (!res.ok) {
+      throw new Error(`HTTP error! status: ${res.status}`);
     }
-function applyFilters(resetPage = true) {
-  const searchTerm = document.getElementById('searchInput').value.toLowerCase();
-  const selectedCountry = document.getElementById('countryFilter').value;
-  const selectedCategory = document.getElementById('categoryFilter').value;
 
-  currentFiltered = allListings.filter(listing => {
-    const matchesSearch =
-      listing.title?.toLowerCase().includes(searchTerm) ||
-      listing.make?.toLowerCase().includes(searchTerm) ||
-      listing.model?.toLowerCase().includes(searchTerm) ||
-      listing.region?.toLowerCase().includes(searchTerm) ||
-      listing.country?.toLowerCase().includes(searchTerm);
+    const data = await res.json();
+    currentPage = data.page || 1;
+    totalPagesFromServer = data.totalPages || 1;
 
-    const matchesCountry =
-      !selectedCountry || listing.country === selectedCountry;
+    displayListings(data.listings || []);
+    renderPagination(totalPagesFromServer);
 
-    const matchesCategory =
-      !selectedCategory || listing.category === selectedCategory;
-
-    return matchesSearch && matchesCountry && matchesCategory;
-  });
-
-  if (resetPage === true) currentPage = 1;
-
-  renderPage();
-}
-
-function renderPage() {
-  const totalPages = Math.max(1, Math.ceil(currentFiltered.length / LISTINGS_PER_PAGE));
-  if (currentPage > totalPages) currentPage = totalPages;
-  if (currentPage < 1) currentPage = 1;
-
-  const start = (currentPage - 1) * LISTINGS_PER_PAGE;
-  const pageItems = currentFiltered.slice(start, start + LISTINGS_PER_PAGE);
-
-  displayListings(pageItems);
-  renderPagination(totalPages);
+  } catch (err) {
+    listDiv.innerHTML = `<p style="color:#FF5D7A;">Error loading listings: ${escapeHtml(err.message)}</p>`;
+    console.error("Load listings error:", err);
+  }
 }
 
 function renderPagination(totalPages) {
@@ -1815,9 +1784,8 @@ function renderPagination(totalPages) {
   box.appendChild(makeBtn('›', currentPage + 1, { disabled: currentPage === totalPages }));
 }
 
-function goToPage(page) {
-  currentPage = page;
-  renderPage();
+async function goToPage(page) {
+  await loadListings(page);
   document.getElementById('listings-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -1914,14 +1882,16 @@ function goToPage(page) {
       });
     }
 
-   document.getElementById('searchInput')
-  .addEventListener('input', () => applyFilters(true));
+   document.getElementById('searchInput').addEventListener('input', () => {
+  clearTimeout(searchDebounceTimer);
+  searchDebounceTimer = setTimeout(() => loadListings(1), 400);
+});
 
 document.getElementById('countryFilter')
-  .addEventListener('change', () => applyFilters(true));
+  .addEventListener('change', () => loadListings(1));
 
 document.getElementById('categoryFilter')
-  .addEventListener('change', () => applyFilters(true));
+  .addEventListener('change', () => loadListings(1));
 function populateCountryFilter() {
   const countrySelect = document.getElementById('country');
   const filterSelect = document.getElementById('countryFilter');
@@ -1938,6 +1908,7 @@ function populateCountryFilter() {
     }
   }
 }
+    populateCountryFilter();
     // ================= BACK TO TOP BUTTON =================
 // يظهر الزر بعد النزول 400 بكسل، وعند الضغط يعيد الصفحة للأعلى بحركة ناعمة
 const backToTopBtn = document.getElementById('backToTopBtn');
