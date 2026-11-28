@@ -512,6 +512,35 @@
     .gallery-thumbs img.active{
       opacity:1; border-color:var(--violet);
     }
+        /* ===== Pagination ===== */
+    #pagination{
+      grid-column:1/-1;
+      display:flex; flex-wrap:wrap; gap:8px;
+      justify-content:center; align-items:center;
+      margin-top:18px;
+    }
+    #pagination:empty{ display:none; }
+    .page-btn{
+      min-width:40px; height:40px;
+      padding:0 12px; margin:0;
+      font-size:14px;
+      background:var(--surface-2);
+      color:var(--text-0);
+      border:1px solid var(--border);
+      border-radius:var(--radius-sm);
+    }
+    .page-btn:hover:not(:disabled){ background:rgba(255,255,255,0.11); }
+    .page-btn.active{
+      background:linear-gradient(135deg, var(--violet) 0%, var(--violet-2) 100%);
+      border-color:var(--border-strong);
+      box-shadow:0 6px 18px -8px var(--violet-glow);
+    }
+    .page-dots{ color:var(--text-2); padding:0 4px; }
+    .results-info{
+      grid-column:1/-1;
+      text-align:center; color:var(--text-1);
+      font-size:13px; margin-bottom:4px;
+    }
     /* ===== Back to top button ===== */
     #backToTopBtn{
       position:fixed;
@@ -892,9 +921,10 @@
 
   <div id="listings-section" class="card hidden">
     <h2>All Listings</h2>
-    <div id="listings-list">
+       <div id="listings-list">
       <p>Loading listings...</p>
     </div>
+    <div id="pagination"></div>
   </div>
   <button type="button" id="backToTopBtn" aria-label="Back to top">&#8593;</button>
   <div class="modal-overlay hidden" id="modalOverlay">
@@ -968,6 +998,9 @@ function withTimeout(promise, ms, msg) {
 }
 let currentUser = null;
 let allListings = [];
+const LISTINGS_PER_PAGE = 15;
+let currentPage = 1;
+let currentFiltered = [];
 let currentUploadedImages = []; // روابط Cloudinary الجاهزة بعد رفع الصور المختارة حالياً
 let isUploadingImages = false;  // true أثناء رفع الصور في الخلفية بعد اختيارها مباشرة
 
@@ -1708,14 +1741,12 @@ applyFilters();
         console.error("Load listings error:", err);
       }
     }
-function applyFilters() {
+function applyFilters(resetPage = true) {
   const searchTerm = document.getElementById('searchInput').value.toLowerCase();
   const selectedCountry = document.getElementById('countryFilter').value;
   const selectedCategory = document.getElementById('categoryFilter').value;
 
-  const filtered = allListings.filter(listing => {
-
-    // فلتر البحث
+  currentFiltered = allListings.filter(listing => {
     const matchesSearch =
       listing.title?.toLowerCase().includes(searchTerm) ||
       listing.make?.toLowerCase().includes(searchTerm) ||
@@ -1723,18 +1754,71 @@ function applyFilters() {
       listing.region?.toLowerCase().includes(searchTerm) ||
       listing.country?.toLowerCase().includes(searchTerm);
 
-    // فلتر الدولة
     const matchesCountry =
       !selectedCountry || listing.country === selectedCountry;
 
-    // فلتر نوع المنتج (سيارات / شاحنات / دراجات)
     const matchesCategory =
       !selectedCategory || listing.category === selectedCategory;
 
     return matchesSearch && matchesCountry && matchesCategory;
   });
 
-  displayListings(filtered);
+  if (resetPage === true) currentPage = 1;
+
+  renderPage();
+}
+
+function renderPage() {
+  const totalPages = Math.max(1, Math.ceil(currentFiltered.length / LISTINGS_PER_PAGE));
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+
+  const start = (currentPage - 1) * LISTINGS_PER_PAGE;
+  const pageItems = currentFiltered.slice(start, start + LISTINGS_PER_PAGE);
+
+  displayListings(pageItems);
+  renderPagination(totalPages);
+}
+
+function renderPagination(totalPages) {
+  const box = document.getElementById('pagination');
+  box.innerHTML = '';
+  if (totalPages <= 1) return;
+
+  const makeBtn = (label, page, opts = {}) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'page-btn' + (opts.active ? ' active' : '');
+    b.textContent = label;
+    b.disabled = !!opts.disabled;
+    b.onclick = () => goToPage(page);
+    return b;
+  };
+
+  box.appendChild(makeBtn('‹', currentPage - 1, { disabled: currentPage === 1 }));
+
+  const pages = new Set([1, totalPages, currentPage - 1, currentPage, currentPage + 1]);
+  const sorted = [...pages].filter(p => p >= 1 && p <= totalPages).sort((a, b) => a - b);
+
+  let prev = 0;
+  sorted.forEach(p => {
+    if (p - prev > 1) {
+      const dots = document.createElement('span');
+      dots.className = 'page-dots';
+      dots.textContent = '…';
+      box.appendChild(dots);
+    }
+    box.appendChild(makeBtn(String(p), p, { active: p === currentPage }));
+    prev = p;
+  });
+
+  box.appendChild(makeBtn('›', currentPage + 1, { disabled: currentPage === totalPages }));
+}
+
+function goToPage(page) {
+  currentPage = page;
+  renderPage();
+  document.getElementById('listings-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
     const CATEGORY_ICONS = { car: '🚗', truck: '🚚', motorcycle: '🏍️' };
@@ -1830,14 +1914,14 @@ function applyFilters() {
       });
     }
 
-    document.getElementById('searchInput')
-  .addEventListener('input', applyFilters);
+   document.getElementById('searchInput')
+  .addEventListener('input', () => applyFilters(true));
 
 document.getElementById('countryFilter')
-  .addEventListener('change', applyFilters);
+  .addEventListener('change', () => applyFilters(true));
 
 document.getElementById('categoryFilter')
-  .addEventListener('change', applyFilters);
+  .addEventListener('change', () => applyFilters(true));
 function populateCountryFilter() {
   const countrySelect = document.getElementById('country');
   const filterSelect = document.getElementById('countryFilter');
