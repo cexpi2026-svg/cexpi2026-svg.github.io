@@ -819,7 +819,7 @@
           <label>Phone Number *</label>
           <input type="tel" id="phoneNumber" required maxlength="30">
 
-          <label>Images * (at least 1, up to 6 - max 1MB each)</label>
+          <label>Images * (at least 1, up to 6 - max 5MB each, auto-compressed)</label>
           <input type="file" id="images" multiple accept="image/png,image/jpeg,image/gif,image/webp">
           <div class="images-preview" id="preview"></div>
           <div class="upload-progress-wrap hidden" id="uploadProgressWrap">
@@ -1089,6 +1089,54 @@ fetch(BACKEND_URL).catch(() => {});
     // الاتصال المباشر من المتصفح بـ api.cloudinary.com قد يُحجب داخل Pi Browser
     // (WebView مقيّد أمنياً) ويظهر كخطأ "Failed to fetch" بدون أي تفصيل. الحل:
     // كل صورة تُرسل إلى دومين سيرفرنا (الموثوق به مسبقاً)، وهو من يرفعها لـ Cloudinary.
+    // تصغير الصورة داخل المتصفح قبل رفعها: نحدد أكبر بُعد بـ 1600 بكسل ونحوّلها إلى JPEG بجودة 80%
+// هذا يقلل حجمها غالباً من عدة ميغابايت إلى أقل من 1 ميغا، فيوفر مساحة Cloudinary ويسرّع الرفع
+async function compressImage(file, maxDimension = 1600, quality = 0.8) {
+  // الصور المتحركة (GIF) لا نصغّرها حتى لا تفقد الحركة
+  if (file.type === 'image/gif') return file;
+
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+
+      let { width, height } = img;
+      if (width > maxDimension || height > maxDimension) {
+        const ratio = Math.min(maxDimension / width, maxDimension / height);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      // خلفية بيضاء حتى لا تصبح الشفافية (PNG) سوداء بعد التحويل إلى JPEG
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      canvas.toBlob((blob) => {
+        // إذا فشل التصغير أو كانت النتيجة أكبر من الأصل، نستخدم الصورة الأصلية
+        if (!blob || blob.size >= file.size) {
+          resolve(file);
+          return;
+        }
+        const newName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+        resolve(new File([blob], newName, { type: 'image/jpeg' }));
+      }, 'image/jpeg', quality);
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file); // فشل قراءة الصورة، نرسل الأصلية ونترك السيرفر يقرر
+    };
+
+    img.src = url;
+  });
+}
     function delay(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
     // يحاول رفع صورة واحدة، ويعيد المحاولة تلقائياً عند فشل الشبكة (مثال شائع: سيرفر Render
@@ -1158,7 +1206,9 @@ fetch(BACKEND_URL).catch(() => {});
         for (const file of files) {
           index++;
           progressBar.style.width = Math.round(((index - 1) / files.length) * 100) + '%';
-          const url = await uploadSingleImageWithRetry(file, index, files.length, 3);
+                    showMessage('listingMsg', `Optimizing image ${index} of ${files.length}...`, false);
+          const compressedFile = await compressImage(file);
+          const url = await uploadSingleImageWithRetry(compressedFile, index, files.length, 3);
           uploadedUrls.push(url);
           progressBar.style.width = Math.round((index / files.length) * 100) + '%';
         }
@@ -1365,10 +1415,10 @@ checkCredits();
         e.target.value = '';
         return;
       }
-      const MAX_IMAGE_BYTES = 1024 * 1024; // 1MB لكل صورة، يطابق حد السيرفر
+           const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB لكل صورة (تُصغَّر تلقائياً قبل الرفع)
       for (let file of files) {
         if (file.size > MAX_IMAGE_BYTES) {
-          customAlert(`Image "${file.name}" is too large. Max size is 1MB per image.`, true);
+                   customAlert(`Image "${file.name}" is too large. Max size is 5MB per image.`, true);
           e.target.value = '';
           preview.innerHTML = '';
           return;
