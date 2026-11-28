@@ -819,7 +819,7 @@
           <label>Phone Number *</label>
           <input type="tel" id="phoneNumber" required maxlength="30">
 
-          <label>Images (up to 6 - optional, max 1MB each)</label>
+          <label>Images * (at least 1, up to 6 - max 1MB each)</label>
           <input type="file" id="images" multiple accept="image/png,image/jpeg,image/gif,image/webp">
           <div class="images-preview" id="preview"></div>
           <div class="upload-progress-wrap hidden" id="uploadProgressWrap">
@@ -1526,6 +1526,11 @@ checkCredits();
           return;
         }
 
+                if (imageFiles.length === 0 || currentUploadedImages.length === 0) {
+          showMessage('listingMsg', 'Please upload at least one image before publishing.', true);
+          return;
+        }
+
         if (imageFiles.length > 6) {
           showMessage('listingMsg', 'Maximum 6 images allowed', true);
           return;
@@ -1570,6 +1575,7 @@ checkCredits();
         currentUploadedImages = [];
         document.getElementById('preview').innerHTML = '';
         document.getElementById('listingForm').reset();
+        document.getElementById('images').value = '';
         setImageUploadStatus('', 'info');
         loadListings();
         checkCredits();
